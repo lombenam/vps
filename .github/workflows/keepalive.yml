@@ -1,0 +1,27 @@
+name: Keep VPS Alive
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Hold SSH session
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -p 2222 \
+            -o StrictHostKeyChecking=accept-new \
+            -o BatchMode=yes \
+            -o ServerAliveInterval=30 \
+            -o ConnectTimeout=30 \
+            "$VPS_USER@ssh.instabox.sh" \
+            'uptime; systemctl is-active web2apk; sleep 280'
