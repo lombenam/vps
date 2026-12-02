@@ -17,12 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: Antrekan run berikutnya (jalan otomatis setelah run ini selesai/mati)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keepalive.yml --repo "$GITHUB_REPOSITORY"
+
       - name: Hold SSH session (sambung ulang kalau putus)
         env:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
-          END=$((SECONDS + 20400))
+          END=$((SECONDS + 19800))
           while [ $SECONDS -lt $END ]; do
+            LEFT=$((END - SECONDS))
+            HOLD=$(( LEFT < 3600 ? LEFT : 3600 ))
             ssh -p 2222 \
               -o StrictHostKeyChecking=accept-new \
               -o BatchMode=yes \
@@ -30,13 +37,7 @@ jobs:
               -o ServerAliveCountMax=6 \
               -o ConnectTimeout=30 \
               "$VPS_USER@ssh.instabox.sh" \
-              'uptime; sleep 3600' \
+              "uptime; sleep $HOLD" \
               || { echo "sesi putus, sambung lagi"; sleep 30; }
             sleep 5
           done
-
-      - name: Jalankan lagi sendiri
-        if: success() || failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run keepalive.yml --repo "$GITHUB_REPOSITORY"
